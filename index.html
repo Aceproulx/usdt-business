@@ -85,6 +85,7 @@ body:has(#app:not([hidden])) .intro p{display:none}
 </figure>
 </header>
 <div id="app" hidden>
+<div class="form"><button id="pdfBtn">Download PDF</button><button id="docxBtn">Download Word</button></div>
 <div class="row"><section><h2>USDT in stock</h2><div class="stat blue" id="totalUsdt">0</div></section><section><h2>MWK cash in hand</h2><div class="stat amber" id="totalMwk">0</div></section><section><h2>Loan to repay</h2><div class="stat red" id="loanBalance">0</div></section><section><h2>Profit on sales</h2><div class="stat green" id="netProfit">0</div></section></div><section><h2>Capital contributions</h2><div class="form"><label>Partner<select id="capPartner"><option>Mike</option><option>Joy</option></select></label><label>USDT amount<input id="capAmount" type="number" step="0.01" min="0"></label><label>Note<input id="capNote" ></label><button onclick="addCapital()">Add capital</button></div><div class="scroll"><table><thead><tr><th>Partner</th><th>USDT</th><th>Note</th><th></th></tr></thead><tbody id="capitalBody"></tbody></table></div><p id="capitalTotals" class="totals"></p></section><section><h2>Bought from sellers</h2><div class="form"><label>Seller name<input id="selName" ></label><label>USDT amount<input id="selUsdt" type="number" step="0.01" min="0"></label><label>MWK paid<input id="selMwk" readonly></label><label>Fee charged?<input type="checkbox" id="feeOn" role="switch"></label><label id="feeBox" hidden>Fee (MWK)<input id="selFee" type="number" step="0.01" min="0"></label><button onclick="addSeller()">Add purchase</button></div><div class="scroll"><table><thead><tr><th>Seller</th><th>USDT</th><th>MWK paid</th><th>Fee</th><th></th></tr></thead><tbody id="sellerBody"></tbody></table></div><p id="sellerTotals" class="totals"></p></section><section><h2>Sales to buyers</h2><div class="form"><label>Buyer name<input id="buyName" ></label><label>USDT sold<input id="buyUsdt" type="number" step="0.01" min="0"></label><label>Sell rate (MWK)<input id="buyRate" type="number" step="0.01" min="0"></label><label>MWK received<input id="buyMwk" readonly></label><button onclick="addBuyer()">Add sale</button></div><div class="scroll"><table><thead><tr><th>Buyer</th><th>USDT</th><th>Rate</th><th>MWK received</th><th></th></tr></thead><tbody id="buyerBody"></tbody></table></div><p id="buyerTotals" class="totals"></p></section><section><h2>Loans</h2><div class="form"><label>Lender<input id="loanLender" ></label><label>Amount (MWK)<input id="loanAmount" type="number" step="0.01" min="0"></label><label>Note<input id="loanNote" ></label><button onclick="addLoan()">Add loan</button></div><div class="scroll"><table><thead><tr><th>Lender</th><th>MWK</th><th>Note</th><th></th></tr></thead><tbody id="loanBody"></tbody></table></div><p id="loanTotals" class="totals"></p></section><section><h2>Profit sharing</h2><div id="profitShare" class="scroll muted"></div></section>
 <section><h2>Ledger summary</h2><div class="scroll"><table><thead><tr><th>Item</th><th>USDT</th><th>MWK</th></tr></thead><tbody id="ledgerBody"></tbody></table></div></section>
 </div>
@@ -196,6 +197,46 @@ document.addEventListener('input',()=>{
   $('selMwk').value = num('selUsdt') ? (num('selUsdt')*BUY_RATE).toFixed(2) : '';
   $('buyMwk').value = num('buyUsdt')&&num('buyRate') ? (num('buyUsdt')*num('buyRate')).toFixed(2) : '';
 });
+function report(){
+  const summary={title:'Summary',head:['Item','Value'],body:[...document.querySelectorAll('#app .row section')].map(x=>[x.querySelector('h2').textContent,x.querySelector('.stat').textContent])};
+  const tables=[...document.querySelectorAll('#app table')].map(t=>{
+    const last=t.querySelector('th:last-child').textContent===''; // delete-button column
+    const cells=r=>[...r.cells].map(c=>c.textContent);
+    const head=cells(t.tHead?.rows[0]||t.rows[0]).slice(0,last?-1:undefined);
+    const body=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>!r.querySelector('th')&&!r.querySelector('[colspan]')).map(r=>cells(r).slice(0,head.length));
+    return {title:t.closest('section').querySelector('h2').textContent,head,body:body.length?body:[head.map((_,i)=>i?'':'Nothing yet')]};
+  });
+  return [summary,...tables];
+}
+const day=()=>new Date().toLocaleDateString('en-CA');
+$('pdfBtn').onclick = async () => {
+  try {
+    const {jsPDF} = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm');
+    const {default:autoTable} = await import('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/+esm');
+    const doc=new jsPDF(); doc.setFontSize(16); doc.text('USDT P2P Tracker, '+day(),14,16);
+    let y=26;
+    for(const t of report()){
+      if(y>260){ doc.addPage(); y=16; }
+      doc.setFontSize(12); doc.text(t.title,14,y);
+      autoTable(doc,{startY:y+3,head:[t.head],body:t.body});
+      y=doc.lastAutoTable.finalY+10;
+    }
+    doc.save('usdt-report-'+day()+'.pdf');
+  } catch(e){ alert('PDF failed: '+e.message); }
+};
+$('docxBtn').onclick = async () => {
+  try {
+    const d = await import('https://cdn.jsdelivr.net/npm/docx@8.5.0/+esm');
+    const row=(cells,bold)=>new d.TableRow({tableHeader:bold,children:cells.map(c=>new d.TableCell({children:[new d.Paragraph({children:[new d.TextRun({text:c,bold})]})]}))});
+    const children=[new d.Paragraph({text:'USDT P2P Tracker, '+day(),heading:d.HeadingLevel.TITLE})];
+    for(const t of report()) children.push(
+      new d.Paragraph({text:t.title,heading:d.HeadingLevel.HEADING_2}),
+      new d.Table({width:{size:100,type:d.WidthType.PERCENTAGE},rows:[row(t.head,true),...t.body.map(r=>row(r,false))]}));
+    const url=URL.createObjectURL(await d.Packer.toBlob(new d.Document({sections:[{children}]})));
+    Object.assign(document.createElement('a'),{href:url,download:'usdt-report-'+day()+'.docx'}).click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  } catch(e){ alert('Word export failed: '+e.message); }
+};
 $('authBtn').onclick = () => (auth.currentUser ? signOut(auth) : signInWithPopup(auth,new GoogleAuthProvider())).catch(e=>alert(e.message));
 onAuthStateChanged(auth, user => {
   if(stop){ stop(); stop=null; }
