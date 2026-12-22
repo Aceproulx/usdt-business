@@ -61,6 +61,10 @@
     button.edit-entry:hover{background:rgba(119,170,255,.15)}
     .totals{display:flex;flex-wrap:wrap;gap:9px;margin:13px 0 0}
     .totals>div{padding:7px 10px;border:1px solid rgba(178,199,225,.08);border-radius:8px;background:rgba(255,255,255,.025);color:#adbdcf;font-size:.72rem}
+    .income-block{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+    .income-heading{margin-bottom:14px}
+    .income-heading h3{margin:0;color:#eaf1f8;font:700 .88rem 'Manrope',sans-serif}
+    .income-heading p{margin:4px 0 0;color:var(--muted);font-size:.76rem}
     .blue{color:var(--blue)}.green{color:var(--mint)}.red{color:var(--red)}.amber{color:var(--gold)}
     #profitShare .scroll{margin-top:5px}
     #editDialog{width:min(480px,calc(100% - 28px));max-height:min(90vh,760px);padding:0;overflow:auto;border:1px solid rgba(178,199,225,.2);border-radius:18px;background:#101d30;color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.55)}
@@ -115,9 +119,20 @@
       <section><h2>USDT in stock</h2><div class="stat blue" id="totalUsdt">0</div></section>
       <section><h2>MWK cash in hand</h2><div class="stat amber" id="totalMwk">0</div></section>
       <section><h2>Loan to repay</h2><div class="stat red" id="loanBalance">0</div></section>
-      <section><h2>Profit on sales</h2><div class="stat green" id="netProfit">0</div></section>
+      <section><h2>Net profit</h2><div class="stat green" id="netProfit">0</div></section>
     </div>
-    <section><h2>Capital contributions</h2><div class="form"><label>Partner<select id="capPartner"><option>Mike</option><option>Joy</option></select></label><label>USDT amount<input id="capAmount" type="number" step="0.01" min="0"></label><label>Note<input id="capNote"></label><button onclick="addCapital()">Add capital</button></div><div class="scroll"><table><thead><tr><th>Partner</th><th>USDT</th><th>Note</th><th></th></tr></thead><tbody id="capitalBody"></tbody></table></div><p id="capitalTotals" class="totals"></p></section>
+    <section>
+      <h2>Capital contributions</h2>
+      <div class="form"><label>Partner<select id="capPartner"><option>Mike</option><option>Joy</option></select></label><label>USDT amount<input id="capAmount" type="number" step="0.01" min="0"></label><label>Note<input id="capNote"></label><button onclick="addCapital()">Add capital</button></div>
+      <div class="scroll"><table><thead><tr><th>Partner</th><th>USDT</th><th>Note</th><th></th></tr></thead><tbody id="capitalBody"></tbody></table></div>
+      <p id="capitalTotals" class="totals"></p>
+      <div class="income-block">
+        <div class="income-heading"><h3>Other MWK income</h3><p>Record cash income and its source.</p></div>
+        <div class="form"><label>Income source<input id="incomeSource" placeholder="e.g. Service payment"></label><label>Amount (MWK)<input id="incomeAmount" type="number" step="0.01" min="0"></label><label>Note<input id="incomeNote"></label><button onclick="addIncome()">Add income</button></div>
+        <div class="scroll"><table><thead><tr><th>Source</th><th>MWK</th><th>Note</th><th></th></tr></thead><tbody id="incomeBody"></tbody></table></div>
+        <p id="incomeTotals" class="totals"></p>
+      </div>
+    </section>
     <section><h2>Bought from sellers</h2><div class="form"><label>Seller name<input id="selName"></label><label>USDT amount<input id="selUsdt" type="number" step="0.01" min="0"></label><label>MWK paid<input id="selMwk" readonly></label><label>Fee charged?<input type="checkbox" id="feeOn" role="switch"></label><label id="feeBox" hidden>Fee (MWK)<input id="selFee" type="number" step="0.01" min="0"></label><button onclick="addSeller()">Add purchase</button></div><div class="scroll"><table><thead><tr><th>Seller</th><th>USDT</th><th>MWK paid</th><th>Fee</th><th></th></tr></thead><tbody id="sellerBody"></tbody></table></div><p id="sellerTotals" class="totals"></p></section>
     <section><h2>Sales to buyers</h2><div class="form"><label>Buyer name<input id="buyName"></label><label>USDT sold<input id="buyUsdt" type="number" step="0.01" min="0"></label><label>Sell rate (MWK)<input id="buyRate" type="number" step="0.01" min="0"></label><label>MWK received<input id="buyMwk" readonly></label><button onclick="addBuyer()">Add sale</button></div><div class="scroll"><table><thead><tr><th>Buyer</th><th>USDT</th><th>Rate</th><th>MWK received</th><th></th></tr></thead><tbody id="buyerBody"></tbody></table></div><p id="buyerTotals" class="totals"></p></section>
     <section><h2>Loans</h2><div class="form"><label>Lender<input id="loanLender"></label><label>Amount (MWK)<input id="loanAmount" type="number" step="0.01" min="0"></label><label>Note<input id="loanNote"></label><button onclick="addLoan()">Add loan</button></div><div class="scroll"><table><thead><tr><th>Lender</th><th>MWK</th><th>Note</th><th></th></tr></thead><tbody id="loanBody"></tbody></table></div><p id="loanTotals" class="totals"></p></section>
@@ -160,9 +175,9 @@
       appId: "1:715883265018:web:7a9e43d05c95cffbbc4243"
     });
     const db=getDatabase(app), auth=getAuth(app);
-    const BUY_RATE=4200,LOW=4500,HIGH=4700,KEYS=['capitals','sellers','buyers','loans'];
+    const BUY_RATE=4200,LOW=4500,HIGH=4700,KEYS=['capitals','sellers','buyers','loans','incomes'];
     const $=id=>document.getElementById(id);
-    let state={capitals:[],sellers:[],buyers:[],loans:[]},stop=null;
+    let state={capitals:[],sellers:[],buyers:[],loans:[],incomes:[]},stop=null;
     const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
     const mk=n=>'MK '+fmt(n);
     const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -220,6 +235,12 @@
       if(usdt<=0){showFeedback({title:'Check the amount',message:'Enter a USDT amount greater than zero.'});return}
       add('capitals',{partner:$('capPartner').value,usdt,note:text('capNote','')},['capAmount','capNote']);
     };
+    window.addIncome=()=>{
+      const source=$('incomeSource').value.trim(),mwk=num('incomeAmount');
+      if(!source){showFeedback({title:'Add an income source',message:'Enter where this Kwacha income came from.'});return}
+      if(mwk<=0){showFeedback({title:'Check the income amount',message:'Enter an MWK amount greater than zero.'});return}
+      add('incomes',{source,mwk,note:text('incomeNote','')},['incomeSource','incomeAmount','incomeNote']);
+    };
     window.addSeller=()=>{
       const usdt=num('selUsdt');
       if(usdt<=0){showFeedback({title:'Check the amount',message:'Enter a USDT amount greater than zero.'});return}
@@ -253,7 +274,7 @@
     const editError=$('editError');
     const editTitle=$('editTitle');
     const editForm=$('editForm');
-    const editTypes={capitals:'Capital contribution',sellers:'Seller purchase',buyers:'Buyer sale',loans:'Loan'};
+    const editTypes={capitals:'Capital contribution',sellers:'Seller purchase',buyers:'Buyer sale',loans:'Loan',incomes:'MWK income'};
     const editInput=(id,label,value,type='text',step='')=>`<label>${label}<input id="edit-${id}" type="${type}" value="${esc(value)}"${step?` step="${step}"`:''}${type==='number'?' min="0" required':''}></label>`;
 
     function openEdit(type,id){
@@ -270,6 +291,8 @@
         editFields.innerHTML=editInput('name','Seller name',record.name||'')+editInput('usdt','USDT amount',record.usdt,'number','0.01')+editInput('fee','Fee (MWK, 0 if none)',record.fee||0,'number','0.01');
       }else if(type==='buyers'){
         editFields.innerHTML=editInput('name','Buyer name',record.name||'')+editInput('usdt','USDT sold',record.usdt,'number','0.01')+editInput('rate','Sell rate (MWK)',record.rate,'number','0.01');
+      }else if(type==='incomes'){
+        editFields.innerHTML=editInput('source','Income source',record.source||'')+editInput('mwk','Amount (MWK)',record.mwk,'number','0.01')+editInput('note','Note',record.note||'');
       }else{
         editFields.innerHTML=editInput('lender','Lender',record.lender||'')+editInput('mwk','Amount (MWK)',record.mwk,'number','0.01')+editInput('note','Note',record.note||'');
       }
@@ -308,13 +331,17 @@
         const usdt=positive('edit-usdt'),rate=positive('edit-rate');
         if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(rate)||rate<=0)data=null;
         else data={name:$('edit-name').value.trim()||'Buyer',usdt,rate,mwk:usdt*rate};
+      }else if(type==='incomes'){
+        const source=$('edit-source').value.trim(),mwk=positive('edit-mwk');
+        if(!source||!Number.isFinite(mwk)||mwk<=0)data=null;
+        else data={source,mwk,note:$('edit-note').value.trim()};
       }else{
         const mwk=positive('edit-mwk');
         if(!Number.isFinite(mwk)||mwk<=0)data=null;
         else data={lender:$('edit-lender').value.trim()||'Lender',mwk,note:$('edit-note').value.trim()};
       }
       if(!data){
-        editError.textContent='Enter a valid amount greater than zero. Fees can be zero.';
+        editError.textContent='Enter valid values. Amounts and rates must be greater than zero; fees can be zero.';
         editError.hidden=false;
         return;
       }
@@ -348,18 +375,20 @@
       rows('sellerBody','sellers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(mk(x.mwk),'amber')+td(x.fee?mk(x.fee):'—'),5);
       rows('buyerBody','buyers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(fmt(x.rate))+td(mk(x.mwk),'green'),5);
       rows('loanBody','loans',x=>td(esc(x.lender))+td(mk(x.mwk),'red')+td(esc(x.note)||'—','muted'),4);
+      rows('incomeBody','incomes',x=>td(esc(x.source))+td(mk(x.mwk),'green')+td(esc(x.note)||'—','muted'),4);
       const cap=sum(state.capitals,'usdt'),bought=sum(state.sellers,'usdt'),paid=sum(state.sellers,'mwk'),sold=sum(state.buyers,'usdt'),got=sum(state.buyers,'mwk'),loan=sum(state.loans,'mwk');
-      const fees=state.sellers.reduce((t,x)=>t+(x.fee||0),0),left=stock(),profit=got-sold*BUY_RATE-fees,profitUsdt=profit/BUY_RATE,cash=loan+got-paid-fees;
+      const fees=state.sellers.reduce((t,x)=>t+(x.fee||0),0),otherIncome=sum(state.incomes,'mwk'),left=stock(),profit=got-sold*BUY_RATE-fees+otherIncome,profitUsdt=profit/BUY_RATE,cash=loan+got-paid-fees+otherIncome;
       const low=left*(LOW-BUY_RATE),high=left*(HIGH-BUY_RATE);
       $('capitalTotals').innerHTML=`<div>Total capital: <span class="blue">${fmt(cap)} USDT</span></div>`;
       $('sellerTotals').innerHTML=`<div>Bought: <span class="blue">${fmt(bought)} USDT</span></div><div>Paid: <span class="amber">${mk(paid)}</span></div><div>Fees: <span class="red">${mk(fees)}</span></div>`;
       $('buyerTotals').innerHTML=`<div>Sold: <span class="blue">${fmt(sold)} USDT</span></div><div>Received: <span class="green">${mk(got)}</span></div>`;
       $('loanTotals').innerHTML=`<div>Total loan: <span class="red">${mk(loan)}</span></div>`;
+      $('incomeTotals').innerHTML=`<div>Total other income: <span class="green">${mk(otherIncome)}</span></div>`;
       $('totalUsdt').textContent=fmt(left)+' USDT';$('totalMwk').textContent=mk(cash);$('loanBalance').textContent=mk(loan);$('netProfit').textContent=mk(profit);
       const by={Mike:0,Joy:0};state.capitals.forEach(c=>by[c.partner]+=c.usdt);
       $('profitShare').innerHTML=!cap?'Add capital to see the split.':`<table><thead><tr><th>Partner</th><th>Capital</th><th>Share</th><th>Profit so far (USDT)</th><th>Expected from stock (USDT)</th></tr></thead><tbody>`+Object.entries(by).map(([p,u])=>{const r=u/cap;return '<tr>'+td(p)+td(fmt(u),'blue')+td((r*100).toFixed(1)+'%')+td(fmt(profitUsdt*r),'green')+td(fmt(low*r/BUY_RATE)+' to '+fmt(high*r/BUY_RATE),'amber')+'</tr>'}).join('')+'</tbody></table>';
       $('ledgerBody').innerHTML=[
-        ['Capital',cap,0],['Bought from sellers',bought,paid],['Fees paid',0,fees],['Sold to buyers',sold,got],['Loan taken',0,loan],['Profit on sales',profitUsdt,profit],['Stock left',left,0],['Cash in hand',0,cash],['Expected if stock sells at 4,500',0,left*LOW],['Expected if stock sells at 4,700',0,left*HIGH]
+        ['Capital',cap,0],['Bought from sellers',bought,paid],['Fees paid',0,fees],['Sold to buyers',sold,got],['Other MWK income',0,otherIncome],['Loan taken',0,loan],['Net profit',profitUsdt,profit],['Stock left',left,0],['Cash in hand',0,cash],['Expected if stock sells at 4,500',0,left*LOW],['Expected if stock sells at 4,700',0,left*HIGH]
       ].map(([l,u,m])=>'<tr>'+td(l)+td(u?fmt(u)+' USDT':'—','blue')+td(m?mk(m):'—','amber')+'</tr>').join('');
     }
     $('feeOn').onchange=e=>{$('feeBox').hidden=!e.target.checked;$('selFee').value=''};
