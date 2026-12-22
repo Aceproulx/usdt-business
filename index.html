@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>USDT P2P Tracker · MWK</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;padding:20px;max-width:1200px;margin:auto}
+h1{font-size:1.5rem;margin-bottom:4px}h2{font-size:.95rem;color:#94a3b8;margin-bottom:12px}
+section{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:18px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stat{font-size:1.5rem;font-weight:700}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+label{flex:1;min-width:120px;font-size:.75rem;color:#94a3b8}
+input,select{display:block;width:100%;margin-top:4px;background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:8px;padding:8px}
+button{background:#3b82f6;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+button.danger{background:#ef4444}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #334155}
+.muted,.sub{color:#94a3b8;font-size:.85rem}.sub{margin-bottom:16px}
+.totals{margin-top:10px;display:flex;gap:24px;flex-wrap:wrap;font-size:.85rem}
+.blue{color:#60a5fa}.green{color:#34d399}.red{color:#f87171}.amber{color:#fbbf24}
+#authbar{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+</style></head><body>
+<h1>USDT P2P Tracker</h1>
+<p class="sub">Buy at 4,200 MWK per USDT, sell at 4,500 to 4,700. Profit is split by capital.</p>
+<div id="authbar"><button id="authBtn">Sign in with Google</button><span class="muted" id="status">Sign in to load the records.</span></div>
+<div id="app" hidden>
+<div class="row"><section><h2>USDT in stock</h2><div class="stat blue" id="totalUsdt">0</div></section><section><h2>MWK cash in hand</h2><div class="stat amber" id="totalMwk">0</div></section><section><h2>Loan to repay</h2><div class="stat red" id="loanBalance">0</div></section><section><h2>Profit on sales</h2><div class="stat green" id="netProfit">0</div></section></div><section><h2>Capital contributions</h2><div class="form"><label>Partner<select id="capPartner"><option>Mike</option><option>Joy</option></select></label><label>USDT amount<input id="capAmount" type="number" step="0.01" min="0"></label><label>Note<input id="capNote" ></label><button onclick="addCapital()">Add capital</button></div><div class="scroll"><table><thead><tr><th>Partner</th><th>USDT</th><th>Note</th><th></th></tr></thead><tbody id="capitalBody"></tbody></table></div><p id="capitalTotals" class="totals"></p></section><section><h2>Bought from sellers</h2><div class="form"><label>Seller name<input id="selName" ></label><label>USDT amount<input id="selUsdt" type="number" step="0.01" min="0"></label><label>MWK paid<input id="selMwk" readonly></label><button onclick="addSeller()">Add purchase</button></div><div class="scroll"><table><thead><tr><th>Seller</th><th>USDT</th><th>MWK paid</th><th></th></tr></thead><tbody id="sellerBody"></tbody></table></div><p id="sellerTotals" class="totals"></p></section><section><h2>Sales to buyers</h2><div class="form"><label>Buyer name<input id="buyName" ></label><label>USDT sold<input id="buyUsdt" type="number" step="0.01" min="0"></label><label>Sell rate (MWK)<input id="buyRate" type="number" step="0.01" min="0"></label><label>MWK received<input id="buyMwk" readonly></label><button onclick="addBuyer()">Add sale</button></div><div class="scroll"><table><thead><tr><th>Buyer</th><th>USDT</th><th>Rate</th><th>MWK received</th><th></th></tr></thead><tbody id="buyerBody"></tbody></table></div><p id="buyerTotals" class="totals"></p></section><section><h2>Loans</h2><div class="form"><label>Lender<input id="loanLender" ></label><label>Amount (MWK)<input id="loanAmount" type="number" step="0.01" min="0"></label><label>Note<input id="loanNote" ></label><button onclick="addLoan()">Add loan</button></div><div class="scroll"><table><thead><tr><th>Lender</th><th>MWK</th><th>Note</th><th></th></tr></thead><tbody id="loanBody"></tbody></table></div><p id="loanTotals" class="totals"></p></section><section><h2>Profit sharing</h2><div id="profitShare" class="scroll muted"></div></section>
+<section><h2>Ledger summary</h2><div class="scroll"><table><thead><tr><th>Item</th><th>USDT</th><th>MWK</th></tr></thead><tbody id="ledgerBody"></tbody></table></div></section>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getDatabase, ref, push, remove, onValue } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAul65D7DqpFYNbYILuxCkUJvU-GLF9NV0",
+  authDomain: "dashboard-test-ee3ba.firebaseapp.com",
+  databaseURL: "https://dashboard-test-ee3ba-default-rtdb.firebaseio.com",
+  projectId: "dashboard-test-ee3ba",
+  appId: "1:715883265018:web:7a9e43d05c95cffbbc4243"
+});
+const db = getDatabase(app), auth = getAuth(app);
+const BUY_RATE = 4200, LOW = 4500, HIGH = 4700, KEYS = ['capitals','sellers','buyers','loans'];
+const $ = id => document.getElementById(id);
+let state = {capitals:[],sellers:[],buyers:[],loans:[]}, stop = null;
+
+const fmt = n => Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const mk = n => 'MK ' + fmt(n);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = id => parseFloat($(id).value) || 0;
+const text = (id,d) => $(id).value.trim() || d;
+const sum = (a,k) => a.reduce((t,x)=>t+x[k],0);
+const stock = () => sum(state.capitals,'usdt') + sum(state.sellers,'usdt') - sum(state.buyers,'usdt');
+
+async function add(type, data, clear){
+  try {
+    const p = push(ref(db,'p2p/'+type), {...data, at:Date.now()});
+    clear.forEach(id=>$(id).value='');
+    await p;
+  } catch(e){ alert('Not saved: '+e.message); }
+}
+window.addCapital = () => {
+  const usdt=num('capAmount'); if(usdt<=0) return alert('Enter a USDT amount');
+  add('capitals',{partner:$('capPartner').value,usdt,note:text('capNote','')},['capAmount','capNote']);
+};
+window.addSeller = () => {
+  const usdt=num('selUsdt'); if(usdt<=0) return alert('Enter a USDT amount');
+  add('sellers',{name:text('selName','Seller'),usdt,mwk:usdt*BUY_RATE},['selName','selUsdt','selMwk']);
+};
+window.addBuyer = () => {
+  const usdt=num('buyUsdt'), rate=num('buyRate');
+  if(usdt<=0||rate<=0) return alert('Enter a USDT amount and rate');
+  if(usdt>stock()+0.001) return alert('Only '+fmt(stock())+' USDT in stock');
+  add('buyers',{name:text('buyName','Buyer'),usdt,rate,mwk:usdt*rate},['buyName','buyUsdt','buyRate','buyMwk']);
+};
+window.addLoan = () => {
+  const mwk=num('loanAmount'); if(mwk<=0) return alert('Enter an MWK amount');
+  add('loans',{lender:text('loanLender','Lender'),mwk,note:text('loanNote','')},['loanLender','loanAmount','loanNote']);
+};
+window.del = async (type,id) => {
+  if(!confirm('Delete this entry for both of you?')) return;
+  try { await remove(ref(db,'p2p/'+type+'/'+id)); } catch(e){ alert('Not deleted: '+e.message); }
+};
+
+function rows(body,type,cells,cols){
+  $(body).innerHTML = state[type].map(x=>`<tr>${cells(x)}<td><button class="danger" onclick="del('${type}','${esc(x.id)}')">✕</button></td></tr>`).join('')
+    || `<tr><td colspan="${cols}" class="muted">Nothing yet</td></tr>`;
+}
+const td = (v,c='') => `<td class="${c}">${v}</td>`;
+
+function render(){
+  rows('capitalBody','capitals',c=>td(esc(c.partner))+td(fmt(c.usdt),'blue')+td(esc(c.note)||'—','muted'),4);
+  rows('sellerBody','sellers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(mk(x.mwk),'amber'),4);
+  rows('buyerBody','buyers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(fmt(x.rate))+td(mk(x.mwk),'green'),5);
+  rows('loanBody','loans',x=>td(esc(x.lender))+td(mk(x.mwk),'red')+td(esc(x.note)||'—','muted'),4);
+
+  const cap=sum(state.capitals,'usdt'), bought=sum(state.sellers,'usdt'), paid=sum(state.sellers,'mwk');
+  const sold=sum(state.buyers,'usdt'), got=sum(state.buyers,'mwk'), loan=sum(state.loans,'mwk');
+  const left=stock(), profit=got-sold*BUY_RATE, profitUsdt=profit/BUY_RATE, cash=loan+got-paid;
+  const low=left*(LOW-BUY_RATE), high=left*(HIGH-BUY_RATE);
+
+  $('capitalTotals').innerHTML=`<div>Total capital: <span class="blue">${fmt(cap)} USDT</span></div>`;
+  $('sellerTotals').innerHTML=`<div>Bought: <span class="blue">${fmt(bought)} USDT</span></div><div>Paid: <span class="amber">${mk(paid)}</span></div>`;
+  $('buyerTotals').innerHTML=`<div>Sold: <span class="blue">${fmt(sold)} USDT</span></div><div>Received: <span class="green">${mk(got)}</span></div>`;
+  $('loanTotals').innerHTML=`<div>Total loan: <span class="red">${mk(loan)}</span></div>`;
+  $('totalUsdt').textContent=fmt(left)+' USDT';
+  $('totalMwk').textContent=mk(cash);
+  $('loanBalance').textContent=mk(loan);
+  $('netProfit').textContent=mk(profit);
+
+  const by={Mike:0,Joy:0};
+  state.capitals.forEach(c=>by[c.partner]+=c.usdt);
+  $('profitShare').innerHTML = !cap ? 'Add capital to see the split.' :
+    `<table><thead><tr><th>Partner</th><th>Capital</th><th>Share</th><th>Profit so far (USDT)</th><th>Expected from stock (USDT)</th></tr></thead><tbody>`+
+    Object.entries(by).map(([p,u])=>{const r=u/cap; return '<tr>'+td(p)+td(fmt(u),'blue')+td((r*100).toFixed(1)+'%')+td(fmt(profitUsdt*r),'green')+td(fmt(low*r/BUY_RATE)+' to '+fmt(high*r/BUY_RATE),'amber')+'</tr>';}).join('')+'</tbody></table>';
+
+  $('ledgerBody').innerHTML=[
+    ['Capital',cap,0],['Bought from sellers',bought,paid],['Sold to buyers',sold,got],['Loan taken',0,loan],
+    ['Profit on sales',profitUsdt,profit],['Stock left',left,0],['Cash in hand',0,cash],
+    ['Expected if stock sells at 4,500',0,left*LOW],['Expected if stock sells at 4,700',0,left*HIGH]
+  ].map(([l,u,m])=>'<tr>'+td(l)+td(u?fmt(u)+' USDT':'—','blue')+td(m?mk(m):'—','amber')+'</tr>').join('');
+}
+
+document.addEventListener('input',()=>{
+  $('selMwk').value = num('selUsdt') ? (num('selUsdt')*BUY_RATE).toFixed(2) : '';
+  $('buyMwk').value = num('buyUsdt')&&num('buyRate') ? (num('buyUsdt')*num('buyRate')).toFixed(2) : '';
+});
+$('authBtn').onclick = () => (auth.currentUser ? signOut(auth) : signInWithPopup(auth,new GoogleAuthProvider())).catch(e=>alert(e.message));
+onAuthStateChanged(auth, user => {
+  if(stop){ stop(); stop=null; }
+  $('app').hidden=true;
+  $('authBtn').textContent = user ? 'Sign out' : 'Sign in with Google';
+  $('status').textContent = user ? 'Loading…' : 'Sign in to load the records.';
+  if(!user) return;
+  stop = onValue(ref(db,'p2p'), snap => {
+    const v=snap.val()||{};
+    KEYS.forEach(k=>state[k]=Object.entries(v[k]||{}).map(([id,x])=>({...x,id})));
+    render(); $('app').hidden=false; $('status').textContent='Signed in as '+user.email;
+  }, () => $('status').textContent=user.email+' does not have access. Check the database rules.');
+});
+</script>
+</body>
+</html>
