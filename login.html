@@ -4,52 +4,84 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in · USDT P2P Tracker</title>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:system-ui,sans-serif;background:#0a1326;color:#e2e8f0;min-height:100vh;display:grid;place-items:center;padding:20px}
-    .hero{width:min(1100px,100%);display:flex;flex-wrap:wrap;gap:32px;align-items:center;padding:32px;border-radius:24px;background:#10233f;border:1px solid #27456e}
-    .intro{flex:1 1 280px}.spread{flex:1 1 340px}
-    .coins{display:flex;margin-bottom:16px}
-    .coins span{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;font-weight:800;font-size:1.9rem;background:#34d399;color:#06281c;border:4px solid #10233f}
-    .coins span+span{background:#ffd166;color:#3a2a00;font-size:1.4rem;margin-left:-14px}
-    h1{font:800 clamp(2.4rem,7vw,3.8rem)/.95 'Bricolage Grotesque',system-ui,sans-serif;color:#fff;letter-spacing:-.02em;margin:0 0 14px}
-    .intro p{color:#b6c8e3;max-width:34ch;line-height:1.5}
-    #authbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
-    #authBtn{background:#fff;color:#0b1220;border:0;font-weight:700;font-size:1rem;padding:13px 22px;border-radius:99px;cursor:pointer}
-    #authBtn:hover{background:#ffd166}
-    #authBtn:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
-    #status{color:#b6c8e3;font-size:.85rem;overflow-wrap:anywhere}
-    figcaption{color:#b6c8e3}.gain{font:800 clamp(2rem,6vw,3.2rem)/1.2 'Bricolage Grotesque',system-ui,sans-serif;color:#ffd166;margin-bottom:18px}
-    .rail{position:relative;height:14px;border-radius:99px;background:#27456e}
-    .rail i{position:absolute;left:60%;right:0;top:0;bottom:0;border-radius:99px;background:#34d399;animation:grow .9s ease-out both}
-    .rail:before{content:"";position:absolute;left:0;top:-4px;width:6px;height:22px;border-radius:4px;background:#fff}
-    @keyframes grow{from{transform:scaleX(0)}}
-    .marks{position:relative;height:48px;margin-top:10px;font-size:.75rem;color:#b6c8e3}
-    .marks span{position:absolute;left:0}.marks span+span{left:60%;transform:translateX(-50%);text-align:center}.marks span:last-child{left:auto;right:0;transform:none;text-align:right}
-    .marks b{display:block;font-size:1rem;color:#fff}
+    :root{color-scheme:dark;--ink:#f4f7fb;--muted:#a9b8cb;--line:rgba(185,205,232,.15);--mint:#54e0b0;--gold:#ffcf70}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;padding:clamp(20px,5vw,64px);display:grid;place-items:center;background:radial-gradient(ellipse at 18% 18%,rgba(27,86,111,.34),transparent 38%),radial-gradient(ellipse at 85% 85%,rgba(36,74,115,.28),transparent 35%),#08111f;color:var(--ink);font-family:'DM Sans',system-ui,sans-serif}
+    .hero{position:relative;isolation:isolate;overflow:hidden;width:min(1120px,100%);min-height:620px;display:grid;grid-template-columns:1.15fr .85fr;border:1px solid var(--line);border-radius:30px;background:linear-gradient(135deg,rgba(17,35,57,.96),rgba(12,25,43,.98));box-shadow:0 32px 100px rgba(0,0,0,.42)}
+    .hero:before{content:"";position:absolute;z-index:-1;width:540px;height:540px;left:-200px;bottom:-320px;border-radius:50%;background:rgba(47,199,151,.1);filter:blur(4px)}
+    .intro{padding:clamp(32px,6vw,72px);display:flex;flex-direction:column;justify-content:center}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:clamp(50px,9vh,100px);font:700 .95rem 'Manrope',sans-serif;letter-spacing:.01em}
+    .brand-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#65efbd,#1eaa83);color:#05281e;font:800 1rem 'Manrope',sans-serif;box-shadow:0 8px 26px rgba(53,216,165,.2)}
+    .eyebrow{display:flex;align-items:center;gap:9px;color:var(--mint);font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:20px}
+    .eyebrow:before{content:"";width:20px;height:1px;background:currentColor}
+    h1{max-width:580px;margin:0 0 20px;font:800 clamp(2.8rem,6vw,5rem)/1.02 'Manrope',sans-serif;letter-spacing:-.065em}
+    h1 span{color:var(--mint)}
+    .intro>p{max-width:390px;color:var(--muted);font-size:1.03rem;line-height:1.75}
+    .trust{display:flex;align-items:center;gap:10px;margin-top:42px;color:#cad5e3;font-size:.82rem}
+    .trust svg{color:var(--mint);flex:none}
+    .spread{align-self:stretch;display:flex;flex-direction:column;justify-content:center;margin:24px;padding:clamp(26px,4vw,48px);border:1px solid rgba(176,203,235,.16);border-radius:23px;background:linear-gradient(155deg,rgba(29,55,78,.78),rgba(12,28,46,.7));box-shadow:inset 0 1px rgba(255,255,255,.04)}
+    .spread-label{display:flex;align-items:center;gap:9px;color:#cfdae8;font-size:.82rem;font-weight:600}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 14px var(--mint)}
+    .gain{margin:34px 0 6px;font:800 clamp(2.5rem,5vw,4rem)/1 'Manrope',sans-serif;letter-spacing:-.06em}
+    .gain-caption{color:var(--muted);font-size:.86rem}
+    .rate-card{margin-top:42px;padding:19px;border-radius:16px;background:rgba(5,15,27,.44);border:1px solid rgba(185,205,232,.1)}
+    .rate-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px;color:#e4ebf3;font-size:.8rem;font-weight:600}
+    .rate-top span:last-child{color:var(--mint);font-size:.72rem}
+    .rail{position:relative;height:5px;border-radius:99px;background:rgba(174,199,225,.17)}
+    .rail i{position:absolute;left:60%;right:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#ffcf70,#54e0b0);animation:grow .9s ease-out both}
+    .rail:before,.rail:after{content:"";position:absolute;z-index:1;top:50%;width:11px;height:11px;transform:translateY(-50%);border:2px solid #122a3e;border-radius:50%;background:#c2d0df}
+    .rail:before{left:0}.rail:after{left:60%;background:var(--gold)}
+    @keyframes grow{from{transform:scaleX(0);transform-origin:left}}
+    .marks{display:flex;justify-content:space-between;gap:8px;margin-top:15px;color:#91a5bd;font-size:.68rem}
+    .marks span:nth-child(2){text-align:center}.marks span:last-child{text-align:right}
+    .marks b{display:block;margin-bottom:3px;color:#f1f5f9;font:700 .82rem 'Manrope',sans-serif}
+    .secure-note{display:flex;align-items:center;gap:9px;margin-top:28px;color:#91a5bd;font-size:.75rem}
+    .secure-note svg{flex:none;color:#91a5bd}
+    #authbar{margin-top:34px}
+    #authBtn{width:100%;min-height:54px;display:flex;justify-content:center;align-items:center;gap:12px;border:0;border-radius:13px;background:var(--mint);color:#06241b;font:700 .94rem 'DM Sans',sans-serif;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s}
+    #authBtn:hover{transform:translateY(-2px);background:#74edc2;box-shadow:0 12px 30px rgba(55,215,164,.18)}
+    #authBtn:disabled{opacity:.7;cursor:wait;transform:none}
+    #authBtn:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+    #status{min-height:1.3em;margin-top:12px;color:#f3a5a5;font-size:.8rem;overflow-wrap:anywhere}
+    @media(max-width:760px){body{padding:16px}.hero{grid-template-columns:1fr;min-height:0;border-radius:24px}.intro{padding:30px 28px 14px}.brand{margin-bottom:42px}h1{font-size:clamp(2.7rem,12vw,4rem)}.intro>p{font-size:.95rem}.trust{margin-top:24px}.spread{margin:14px;padding:25px}.gain{margin-top:25px}.rate-card{margin-top:30px}}
+    @media(max-width:380px){body{padding:10px}.intro{padding:26px 22px 10px}.spread{margin:10px;padding:20px}.marks{font-size:.62rem}.marks b{font-size:.75rem}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 </head>
 <body>
   <main class="hero">
     <section class="intro">
-      <div class="coins" aria-hidden="true"><span>$</span><span>MK</span></div>
-      <h1>USDT P2P<br>Tracker</h1>
-      <p>Sign in to open your private workspace.</p>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">U</span><span>FlowLedger</span></div>
+      <div class="eyebrow">USDT · MWK workspace</div>
+      <h1>Your money,<br><span>in motion.</span></h1>
+      <p>A clearer view of your USDT trades, partner capital and cash flow — all in one private workspace.</p>
+      <div class="trust">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Private access for your business
+      </div>
       <div id="authbar">
-        <button id="authBtn">Sign in with Google</button>
+        <button id="authBtn"><svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.8a20 20 0 0 0 0 17.6l6.8-5.3Z"/><path fill="#EA4335" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z"/></svg>Continue with Google</button>
         <span id="status" aria-live="polite"></span>
       </div>
     </section>
     <figure class="spread">
-      <figcaption>Private workspace</figcaption>
-      <div class="gain">Welcome back</div>
-      <div class="rail" role="img" aria-label="Buy at 4,200. Sell between 4,500 and 4,700 MWK."><i></i></div>
-      <div class="marks">
+      <figcaption class="spread-label"><span class="live-dot" aria-hidden="true"></span> A smarter way to track your spread</figcaption>
+      <div class="gain">+7.1%</div>
+      <div class="gain-caption">Illustrative buy-to-sell range</div>
+      <div class="rate-card">
+        <div class="rate-top"><span>MWK per USDT</span><span>MARKET RANGE</span></div>
+        <div class="rail" role="img" aria-label="Buy at 4,200. Sell between 4,500 and 4,700 MWK."><i></i></div>
+        <div class="marks">
         <span><b>MK 4,200</b>buy</span>
         <span><b>MK 4,500</b>sell from</span>
         <span><b>MK 4,700</b>sell up to</span>
+        </div>
       </div>
+      <div class="secure-note"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Your business data stays in your workspace</div>
     </figure>
   </main>
   <script type="module">
