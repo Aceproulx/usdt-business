@@ -65,6 +65,16 @@
     #profitShare .scroll{margin-top:5px}
     #editDialog{width:min(480px,calc(100% - 28px));max-height:min(90vh,760px);padding:0;overflow:auto;border:1px solid rgba(178,199,225,.2);border-radius:18px;background:#101d30;color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.55)}
     #editDialog::backdrop{background:rgba(2,8,16,.72);backdrop-filter:blur(4px)}
+    #feedbackDialog{width:min(420px,calc(100% - 28px));padding:24px;border:1px solid rgba(178,199,225,.2);border-radius:18px;background:#101d30;color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.55)}
+    #feedbackDialog::backdrop{background:rgba(2,8,16,.72);backdrop-filter:blur(4px)}
+    .feedback-icon{width:42px;height:42px;display:grid;place-items:center;margin-bottom:16px;border:1px solid rgba(255,139,145,.24);border-radius:14px;background:rgba(255,139,145,.08);color:var(--red);font:700 1.15rem 'Manrope',sans-serif}
+    .feedback-icon.confirm{border-color:rgba(255,207,112,.24);background:rgba(255,207,112,.08);color:var(--gold)}
+    #feedbackTitle{margin:0 0 8px;font:700 1.15rem 'Manrope',sans-serif}
+    #feedbackMessage{margin:0;color:#a9b8cb;font-size:.86rem;line-height:1.6;overflow-wrap:anywhere}
+    .feedback-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}
+    .feedback-actions [data-confirm]{border-color:transparent;background:var(--mint);color:#06241b;font-weight:700}
+    .feedback-actions [data-confirm].destructive{background:var(--red);color:#351012}
+    @media(max-width:380px){#feedbackDialog{padding:20px}}
     .edit-form{display:block;margin:0;padding:22px}
     .edit-heading,.edit-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .edit-heading{margin-bottom:20px}
@@ -128,6 +138,15 @@
       </footer>
     </form>
   </dialog>
+  <dialog id="feedbackDialog" aria-labelledby="feedbackTitle" aria-describedby="feedbackMessage">
+    <div class="feedback-icon" id="feedbackIcon" aria-hidden="true">!</div>
+    <h2 id="feedbackTitle">Notice</h2>
+    <p id="feedbackMessage"></p>
+    <div class="feedback-actions">
+      <button type="button" id="feedbackCancel" data-cancel hidden>Cancel</button>
+      <button type="button" id="feedbackAccept" data-confirm>Okay</button>
+    </div>
+  </dialog>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
     import { getDatabase, ref, push, remove, update, onValue } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
@@ -152,17 +171,79 @@
     const sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
     const stock=()=>sum(state.capitals,'usdt')+sum(state.sellers,'usdt')-sum(state.buyers,'usdt');
 
+    const feedbackDialog=$('feedbackDialog');
+    const feedbackQueue=[];
+    let activeFeedback=null;
+    function presentFeedback(){
+      if(activeFeedback||!feedbackQueue.length)return;
+      activeFeedback=feedbackQueue.shift();
+      $('feedbackTitle').textContent=activeFeedback.title;
+      $('feedbackMessage').textContent=activeFeedback.message;
+      $('feedbackCancel').hidden=!activeFeedback.confirm;
+      $('feedbackAccept').textContent=activeFeedback.confirm?'Continue':'Okay';
+      $('feedbackAccept').classList.toggle('destructive',activeFeedback.destructive===true);
+      $('feedbackIcon').classList.toggle('confirm',activeFeedback.confirm);
+      $('feedbackIcon').textContent=activeFeedback.confirm?'?':'!';
+      feedbackDialog.showModal();
+      $('feedbackAccept').focus();
+    }
+    function showFeedback({title='Notice',message,confirm=false,destructive=false}){
+      return new Promise(resolve=>{
+        feedbackQueue.push({title,message,confirm,destructive,resolve,returnFocus:document.activeElement});
+        presentFeedback();
+      });
+    }
+    function closeFeedback(accepted){
+      if(!feedbackDialog.open)return;
+      feedbackDialog.close(accepted?'confirm':'cancel');
+    }
+    feedbackDialog.addEventListener('close',()=>{
+      const current=activeFeedback;
+      if(!current)return;
+      activeFeedback=null;
+      current.resolve(!current.confirm||feedbackDialog.returnValue==='confirm');
+      if(current.returnFocus?.isConnected)current.returnFocus.focus();
+      presentFeedback();
+    });
+    $('feedbackAccept').addEventListener('click',()=>closeFeedback(true));
+    $('feedbackCancel').addEventListener('click',()=>closeFeedback(false));
+    feedbackDialog.addEventListener('click',event=>{if(event.target===feedbackDialog)closeFeedback(false)});
+
     async function add(type,data,clear){
       try{
         await push(ref(db,'p2p/'+type),{...data,at:Date.now()});
         clear.forEach(id=>$(id).value='');
-      }catch(e){alert('Not saved: '+e.message)}
+      }catch(e){showFeedback({title:'Could not save entry',message:e.message})}
     }
-    window.addCapital=()=>{const usdt=num('capAmount');if(usdt<=0)return alert('Enter a USDT amount');add('capitals',{partner:$('capPartner').value,usdt,note:text('capNote','')},['capAmount','capNote'])};
-    window.addSeller=()=>{const usdt=num('selUsdt');if(usdt<=0)return alert('Enter a USDT amount');const fee=$('feeOn').checked?num('selFee'):0;if($('feeOn').checked&&fee<=0)return alert('Enter the fee, or turn the toggle off');add('sellers',{name:text('selName','Seller'),usdt,mwk:usdt*BUY_RATE,fee},['selName','selUsdt','selMwk','selFee']);$('feeOn').checked=false;$('feeBox').hidden=true};
-    window.addBuyer=()=>{const usdt=num('buyUsdt'),rate=num('buyRate');if(usdt<=0||rate<=0)return alert('Enter a USDT amount and rate');if(usdt>stock()+0.001)return alert('Only '+fmt(stock())+' USDT in stock');add('buyers',{name:text('buyName','Buyer'),usdt,rate,mwk:usdt*rate},['buyName','buyUsdt','buyRate','buyMwk'])};
-    window.addLoan=()=>{const mwk=num('loanAmount');if(mwk<=0)return alert('Enter an MWK amount');add('loans',{lender:text('loanLender','Lender'),mwk,note:text('loanNote','')},['loanLender','loanAmount','loanNote'])};
-    async function del(type,id){if(!confirm('Delete this entry for both of you?'))return;try{await remove(ref(db,'p2p/'+type+'/'+id))}catch(e){alert('Not deleted: '+e.message)}}
+    window.addCapital=()=>{
+      const usdt=num('capAmount');
+      if(usdt<=0){showFeedback({title:'Check the amount',message:'Enter a USDT amount greater than zero.'});return}
+      add('capitals',{partner:$('capPartner').value,usdt,note:text('capNote','')},['capAmount','capNote']);
+    };
+    window.addSeller=()=>{
+      const usdt=num('selUsdt');
+      if(usdt<=0){showFeedback({title:'Check the amount',message:'Enter a USDT amount greater than zero.'});return}
+      const fee=$('feeOn').checked?num('selFee'):0;
+      if($('feeOn').checked&&fee<=0){showFeedback({title:'Check the fee',message:'Enter a fee greater than zero, or turn the fee toggle off.'});return}
+      add('sellers',{name:text('selName','Seller'),usdt,mwk:usdt*BUY_RATE,fee},['selName','selUsdt','selMwk','selFee']);
+      $('feeOn').checked=false;$('feeBox').hidden=true;
+    };
+    window.addBuyer=()=>{
+      const usdt=num('buyUsdt'),rate=num('buyRate');
+      if(usdt<=0||rate<=0){showFeedback({title:'Check the sale details',message:'Enter a USDT amount and sell rate greater than zero.'});return}
+      if(usdt>stock()+0.001){showFeedback({title:'Not enough USDT in stock',message:`There is currently ${fmt(stock())} USDT available.`});return}
+      add('buyers',{name:text('buyName','Buyer'),usdt,rate,mwk:usdt*rate},['buyName','buyUsdt','buyRate','buyMwk']);
+    };
+    window.addLoan=()=>{
+      const mwk=num('loanAmount');
+      if(mwk<=0){showFeedback({title:'Check the loan amount',message:'Enter an MWK amount greater than zero.'});return}
+      add('loans',{lender:text('loanLender','Lender'),mwk,note:text('loanNote','')},['loanLender','loanAmount','loanNote']);
+    };
+    async function del(type,id){
+      if(!await showFeedback({title:'Delete this entry?',message:'This will permanently remove the entry from the shared workspace.',confirm:true,destructive:true}))return;
+      try{await remove(ref(db,'p2p/'+type+'/'+id))}
+      catch(e){showFeedback({title:'Could not delete entry',message:e.message})}
+    }
     function rows(body,type,cells,cols){$(body).innerHTML=state[type].map(x=>`<tr>${cells(x)}<td><div class="row-actions"><button class="edit-entry" data-type="${type}" data-id="${esc(x.id)}" aria-label="Edit entry">Edit</button><button class="danger delete-entry" data-type="${type}" data-id="${esc(x.id)}" aria-label="Delete entry">✕</button></div></td></tr>`).join('')||`<tr><td colspan="${cols}" class="muted">Nothing yet</td></tr>`}
     const td=(v,c='')=>`<td class="${c}">${v}</td>`;
 
@@ -296,10 +377,10 @@
       return[summary,...tables];
     }
     const day=()=>new Date().toLocaleDateString('en-CA');
-    $('pdfBtn').onclick=async()=>{try{const{jsPDF}=await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm');const{default:autoTable}=await import('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/+esm');const doc=new jsPDF();doc.setFontSize(16);doc.text('USDT P2P Tracker, '+day(),14,16);let y=26;for(const t of report()){if(y>260){doc.addPage();y=16}doc.setFontSize(12);doc.text(t.title,14,y);autoTable(doc,{startY:y+3,head:[t.head],body:t.body});y=doc.lastAutoTable.finalY+10}doc.save('usdt-report-'+day()+'.pdf')}catch(e){alert('PDF failed: '+e.message)}};
-    $('docxBtn').onclick=async()=>{try{const d=await import('https://cdn.jsdelivr.net/npm/docx@8.5.0/+esm');const row=(cells,bold)=>new d.TableRow({tableHeader:bold,children:cells.map(c=>new d.TableCell({children:[new d.Paragraph({children:[new d.TextRun({text:c,bold})]})]}))});const children=[new d.Paragraph({text:'USDT P2P Tracker, '+day(),heading:d.HeadingLevel.TITLE})];for(const t of report())children.push(new d.Paragraph({text:t.title,heading:d.HeadingLevel.HEADING_2}),new d.Table({width:{size:100,type:d.WidthType.PERCENTAGE},rows:[row(t.head,true),...t.body.map(r=>row(r,false))]}));const url=URL.createObjectURL(await d.Packer.toBlob(new d.Document({sections:[{children}]})));Object.assign(document.createElement('a'),{href:url,download:'usdt-report-'+day()+'.docx'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert('Word export failed: '+e.message)}};
+    $('pdfBtn').onclick=async()=>{try{const{jsPDF}=await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm');const{default:autoTable}=await import('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/+esm');const doc=new jsPDF();doc.setFontSize(16);doc.text('USDT P2P Tracker, '+day(),14,16);let y=26;for(const t of report()){if(y>260){doc.addPage();y=16}doc.setFontSize(12);doc.text(t.title,14,y);autoTable(doc,{startY:y+3,head:[t.head],body:t.body});y=doc.lastAutoTable.finalY+10}doc.save('usdt-report-'+day()+'.pdf')}catch(e){showFeedback({title:'PDF export failed',message:e.message})}};
+    $('docxBtn').onclick=async()=>{try{const d=await import('https://cdn.jsdelivr.net/npm/docx@8.5.0/+esm');const row=(cells,bold)=>new d.TableRow({tableHeader:bold,children:cells.map(c=>new d.TableCell({children:[new d.Paragraph({children:[new d.TextRun({text:c,bold})]})]}))});const children=[new d.Paragraph({text:'USDT P2P Tracker, '+day(),heading:d.HeadingLevel.TITLE})];for(const t of report())children.push(new d.Paragraph({text:t.title,heading:d.HeadingLevel.HEADING_2}),new d.Table({width:{size:100,type:d.WidthType.PERCENTAGE},rows:[row(t.head,true),...t.body.map(r=>row(r,false))]}));const url=URL.createObjectURL(await d.Packer.toBlob(new d.Document({sections:[{children}]})));Object.assign(document.createElement('a'),{href:url,download:'usdt-report-'+day()+'.docx'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){showFeedback({title:'Word export failed',message:e.message})}};
 
-    $('signOut').onclick=()=>signOut(auth).catch(e=>alert(e.message));
+    $('signOut').onclick=()=>signOut(auth).catch(e=>showFeedback({title:'Could not sign out',message:e.message}));
     onAuthStateChanged(auth,user=>{
       if(stop){stop();stop=null}
       if(!user){window.location.replace('login.html');return}
