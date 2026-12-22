@@ -55,13 +55,32 @@
     button.danger{padding:5px 9px;border-color:rgba(255,139,145,.2);background:rgba(255,139,145,.06);color:var(--red)}
     button.danger:hover{background:rgba(255,139,145,.15)}
     .muted{color:var(--muted);font-size:.8rem}
+    .row-actions{display:flex;justify-content:flex-end;gap:6px}
+    .row-actions button{padding:5px 9px;font-size:.7rem}
+    button.edit-entry{border-color:rgba(119,170,255,.2);background:rgba(119,170,255,.06);color:var(--blue)}
+    button.edit-entry:hover{background:rgba(119,170,255,.15)}
     .totals{display:flex;flex-wrap:wrap;gap:9px;margin:13px 0 0}
     .totals>div{padding:7px 10px;border:1px solid rgba(178,199,225,.08);border-radius:8px;background:rgba(255,255,255,.025);color:#adbdcf;font-size:.72rem}
     .blue{color:var(--blue)}.green{color:var(--mint)}.red{color:var(--red)}.amber{color:var(--gold)}
     #profitShare .scroll{margin-top:5px}
+    #editDialog{width:min(480px,calc(100% - 28px));max-height:min(90vh,760px);padding:0;overflow:auto;border:1px solid rgba(178,199,225,.2);border-radius:18px;background:#101d30;color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.55)}
+    #editDialog::backdrop{background:rgba(2,8,16,.72);backdrop-filter:blur(4px)}
+    .edit-form{display:block;margin:0;padding:22px}
+    .edit-heading,.edit-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .edit-heading{margin-bottom:20px}
+    .edit-kicker{margin:0 0 5px;color:var(--mint);font-size:.66rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+    .edit-heading h2{margin:0;font-size:1.1rem}
+    .edit-heading button{width:34px;height:34px;padding:0;font-size:1.2rem}
+    .edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+    .edit-fields label:last-child:nth-child(odd){grid-column:1/-1}
+    .edit-error{margin:14px 0 0;color:var(--red);font-size:.8rem}
+    .edit-footer{justify-content:flex-end;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+    .edit-footer button[type=submit]{border-color:transparent;background:var(--mint);color:#06241b;font-weight:700}
+    .edit-footer button:disabled{opacity:.65;cursor:wait}
     @media(max-width:850px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:620px){body{padding:12px 13px 36px}.topbar{padding:5px 0 20px}.page-heading{align-items:flex-start;flex-direction:column;margin:24px 0 17px}.actions{width:100%}.actions button{flex:1}.row{gap:10px;margin-bottom:15px}.row section{padding:17px 14px 18px}.row section:before{left:14px;right:14px}.stat{font-size:clamp(1rem,5vw,1.35rem)}section{padding:17px 14px;border-radius:14px}h2{font-size:.95rem;margin-bottom:14px}.form{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 9px;padding:12px}.form button{grid-column:1/-1}label{font-size:.68rem}th,td{padding:10px 11px}}
     @media(max-width:360px){.brand-caption{display:none}.row h2{font-size:.7rem}.stat{font-size:1rem}.form{grid-template-columns:1fr}}
+    @media(max-width:380px){.edit-form{padding:17px}.edit-fields{grid-template-columns:1fr}.edit-fields label:last-child:nth-child(odd){grid-column:auto}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 </head>
@@ -95,9 +114,23 @@
     <section><h2>Profit sharing</h2><div id="profitShare" class="scroll muted"></div></section>
     <section><h2>Ledger summary</h2><div class="scroll"><table><thead><tr><th>Item</th><th>USDT</th><th>MWK</th></tr></thead><tbody id="ledgerBody"></tbody></table></div></section>
   </main>
+  <dialog id="editDialog" aria-labelledby="editTitle">
+    <form id="editForm" class="edit-form">
+      <header class="edit-heading">
+        <div><p class="edit-kicker">Update saved entry</p><h2 id="editTitle">Edit entry</h2></div>
+        <button type="button" id="closeEdit" aria-label="Close edit dialog">×</button>
+      </header>
+      <div id="editFields" class="edit-fields"></div>
+      <p id="editError" class="edit-error" role="alert" hidden></p>
+      <footer class="edit-footer">
+        <button type="button" id="cancelEdit">Cancel</button>
+        <button type="submit" id="saveEdit">Save changes</button>
+      </footer>
+    </form>
+  </dialog>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-    import { getDatabase, ref, push, remove, onValue } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+    import { getDatabase, ref, push, remove, update, onValue } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
     import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 
     const app = initializeApp({
@@ -129,9 +162,105 @@
     window.addSeller=()=>{const usdt=num('selUsdt');if(usdt<=0)return alert('Enter a USDT amount');const fee=$('feeOn').checked?num('selFee'):0;if($('feeOn').checked&&fee<=0)return alert('Enter the fee, or turn the toggle off');add('sellers',{name:text('selName','Seller'),usdt,mwk:usdt*BUY_RATE,fee},['selName','selUsdt','selMwk','selFee']);$('feeOn').checked=false;$('feeBox').hidden=true};
     window.addBuyer=()=>{const usdt=num('buyUsdt'),rate=num('buyRate');if(usdt<=0||rate<=0)return alert('Enter a USDT amount and rate');if(usdt>stock()+0.001)return alert('Only '+fmt(stock())+' USDT in stock');add('buyers',{name:text('buyName','Buyer'),usdt,rate,mwk:usdt*rate},['buyName','buyUsdt','buyRate','buyMwk'])};
     window.addLoan=()=>{const mwk=num('loanAmount');if(mwk<=0)return alert('Enter an MWK amount');add('loans',{lender:text('loanLender','Lender'),mwk,note:text('loanNote','')},['loanLender','loanAmount','loanNote'])};
-    window.del=async(type,id)=>{if(!confirm('Delete this entry for both of you?'))return;try{await remove(ref(db,'p2p/'+type+'/'+id))}catch(e){alert('Not deleted: '+e.message)}};
-    function rows(body,type,cells,cols){$(body).innerHTML=state[type].map(x=>`<tr>${cells(x)}<td><button class="danger" onclick="del('${type}','${esc(x.id)}')">✕</button></td></tr>`).join('')||`<tr><td colspan="${cols}" class="muted">Nothing yet</td></tr>`}
+    async function del(type,id){if(!confirm('Delete this entry for both of you?'))return;try{await remove(ref(db,'p2p/'+type+'/'+id))}catch(e){alert('Not deleted: '+e.message)}}
+    function rows(body,type,cells,cols){$(body).innerHTML=state[type].map(x=>`<tr>${cells(x)}<td><div class="row-actions"><button class="edit-entry" data-type="${type}" data-id="${esc(x.id)}" aria-label="Edit entry">Edit</button><button class="danger delete-entry" data-type="${type}" data-id="${esc(x.id)}" aria-label="Delete entry">✕</button></div></td></tr>`).join('')||`<tr><td colspan="${cols}" class="muted">Nothing yet</td></tr>`}
     const td=(v,c='')=>`<td class="${c}">${v}</td>`;
+
+    let editing=null;
+    const editDialog=$('editDialog');
+    const editFields=$('editFields');
+    const editError=$('editError');
+    const editTitle=$('editTitle');
+    const editForm=$('editForm');
+    const editTypes={capitals:'Capital contribution',sellers:'Seller purchase',buyers:'Buyer sale',loans:'Loan'};
+    const editInput=(id,label,value,type='text',step='')=>`<label>${label}<input id="edit-${id}" type="${type}" value="${esc(value)}"${step?` step="${step}"`:''}${type==='number'?' min="0" required':''}></label>`;
+
+    function openEdit(type,id){
+      if(!KEYS.includes(type))return;
+      const record=state[type].find(x=>x.id===id);
+      if(!record)return;
+      editing={type,id,record};
+      editTitle.textContent=editTypes[type];
+      editError.hidden=true;
+      editError.textContent='';
+      if(type==='capitals'){
+        editFields.innerHTML=`<label>Partner<select id="edit-partner"><option${record.partner==='Mike'?' selected':''}>Mike</option><option${record.partner==='Joy'?' selected':''}>Joy</option></select></label>${editInput('usdt','USDT amount',record.usdt,'number','0.01')}${editInput('note','Note',record.note||'')}`;
+      }else if(type==='sellers'){
+        editFields.innerHTML=editInput('name','Seller name',record.name||'')+editInput('usdt','USDT amount',record.usdt,'number','0.01')+editInput('fee','Fee (MWK, 0 if none)',record.fee||0,'number','0.01');
+      }else if(type==='buyers'){
+        editFields.innerHTML=editInput('name','Buyer name',record.name||'')+editInput('usdt','USDT sold',record.usdt,'number','0.01')+editInput('rate','Sell rate (MWK)',record.rate,'number','0.01');
+      }else{
+        editFields.innerHTML=editInput('lender','Lender',record.lender||'')+editInput('mwk','Amount (MWK)',record.mwk,'number','0.01')+editInput('note','Note',record.note||'');
+      }
+      editDialog.showModal();
+      editFields.querySelector('input,select')?.focus();
+    }
+
+    function closeEdit(){editDialog.close();editing=null}
+    editDialog.addEventListener('close',()=>{editing=null});
+    $('closeEdit').addEventListener('click',closeEdit);
+    $('cancelEdit').addEventListener('click',closeEdit);
+    editDialog.addEventListener('click',event=>{if(event.target===editDialog)closeEdit()});
+    document.addEventListener('click',event=>{
+      const button=event.target instanceof Element?event.target.closest('button[data-type][data-id]'):null;
+      if(!button)return;
+      const {type,id}=button.dataset;
+      if(!KEYS.includes(type))return;
+      if(button.classList.contains('edit-entry'))openEdit(type,id);
+      if(button.classList.contains('delete-entry'))del(type,id);
+    });
+    editForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(!editing)return;
+      const {type,id,record}=editing;
+      const positive=id=>$(id).valueAsNumber;
+      let data;
+      if(type==='capitals'){
+        const usdt=positive('edit-usdt');
+        if(!Number.isFinite(usdt)||usdt<=0)data=null;
+        else data={partner:$('edit-partner').value,usdt,note:$('edit-note').value.trim()};
+      }else if(type==='sellers'){
+        const usdt=positive('edit-usdt'),fee=positive('edit-fee');
+        if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(fee)||fee<0)data=null;
+        else data={name:$('edit-name').value.trim()||'Seller',usdt,mwk:usdt*BUY_RATE,fee};
+      }else if(type==='buyers'){
+        const usdt=positive('edit-usdt'),rate=positive('edit-rate');
+        if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(rate)||rate<=0)data=null;
+        else data={name:$('edit-name').value.trim()||'Buyer',usdt,rate,mwk:usdt*rate};
+      }else{
+        const mwk=positive('edit-mwk');
+        if(!Number.isFinite(mwk)||mwk<=0)data=null;
+        else data={lender:$('edit-lender').value.trim()||'Lender',mwk,note:$('edit-note').value.trim()};
+      }
+      if(!data){
+        editError.textContent='Enter a valid amount greater than zero. Fees can be zero.';
+        editError.hidden=false;
+        return;
+      }
+      if(type==='capitals'||type==='sellers'||type==='buyers'){
+        const direction=type==='buyers'?-1:1;
+        const stockAfter=stock()+direction*((data.usdt||0)-(record.usdt||0));
+        if(stockAfter< -0.001){
+          editError.textContent='This change would make your USDT stock negative.';
+          editError.hidden=false;
+          return;
+        }
+      }
+      const saveButton=$('saveEdit');
+      saveButton.disabled=true;
+      saveButton.textContent='Saving…';
+      editError.hidden=true;
+      try{
+        await update(ref(db,`p2p/${type}/${id}`),data);
+        closeEdit();
+      }catch(error){
+        editError.textContent='Could not save changes: '+error.message;
+        editError.hidden=false;
+      }finally{
+        saveButton.disabled=false;
+        saveButton.textContent='Save changes';
+      }
+    });
 
     function render(){
       rows('capitalBody','capitals',c=>td(esc(c.partner))+td(fmt(c.usdt),'blue')+td(esc(c.note)||'—','muted'),4);
