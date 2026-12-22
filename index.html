@@ -67,24 +67,19 @@ button.danger{background:transparent;color:#f87171;border:1px solid #5b3347;padd
 button.danger:hover{background:#ef4444;color:#fff}
 button:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
 .totals{font-size:.9rem}
-body:has(#app:not([hidden])) .hero{padding:18px 24px;gap:20px}
-body:has(#app:not([hidden])) :is(.coins,.intro p){display:none}
-body:has(#app:not([hidden])) .hero h1{font-size:1.8rem}
-body:has(#app:not([hidden])) .hero h1 br{display:none}
-body:has(#app:not([hidden])) .gain{font-size:1.6rem;margin-bottom:8px}
-body:has(#app:not([hidden])) #authbar{margin-top:0}
-body:has(#app:not([hidden])) #authBtn{font-size:.85rem;padding:8px 16px}
+body:has(#app[hidden]) :is(.rail,.marks){display:none}
+body:has(#app:not([hidden])) .intro p{display:none}
 </style></head><body>
 <header class="hero">
 <div class="intro">
 <div class="coins" aria-hidden="true"><span>$</span><span>MK</span></div>
 <h1>USDT P2P<br>Tracker</h1>
-<p>Mike and Joy’s shared books. Every purchase, sale and loan in one place.</p>
-<div id="authbar"><button id="authBtn">Sign in with Google</button><span id="status" aria-live="polite">Sign in to load the records.</span></div>
+<p>Sign in to continue.</p>
+<div id="authbar"><button id="authBtn">Sign in with Google</button><span id="status" aria-live="polite"></span></div>
 </div>
 <figure class="spread">
-<figcaption>You make, on every $1 of USDT sold</figcaption>
-<div class="gain">MK 300–500</div>
+<figcaption>Private workspace</figcaption>
+<div class="gain">Welcome back</div>
 <div class="rail" role="img" aria-label="Buy at 4,200. Sell between 4,500 and 4,700 MWK."><i></i></div>
 <div class="marks"><span><b>MK 4,200</b>buy</span><span><b>MK 4,500</b>sell from</span><span><b>MK 4,700</b>sell up to</span></div>
 </figure>
@@ -169,6 +164,11 @@ function render(){
   const left=stock(), profit=got-sold*BUY_RATE-fees, profitUsdt=profit/BUY_RATE, cash=loan+got-paid-fees;
   const low=left*(LOW-BUY_RATE), high=left*(HIGH-BUY_RATE);
 
+  const avg=sold?got/sold:0, fill=$('app').closest('body').querySelector('.rail i');
+  document.querySelector('figcaption').textContent = sold ? 'Your profit so far, average sell rate MK '+fmt(avg) : 'Your profit so far. No sales yet.';
+  document.querySelector('.gain').textContent = mk(profit);
+  fill.style.left='0'; fill.style.right='auto';
+  fill.style.width = Math.min(100,Math.max(0,(avg-BUY_RATE)/(HIGH-BUY_RATE)*100))+'%';
   $('capitalTotals').innerHTML=`<div>Total capital: <span class="blue">${fmt(cap)} USDT</span></div>`;
   $('sellerTotals').innerHTML=`<div>Bought: <span class="blue">${fmt(bought)} USDT</span></div><div>Paid: <span class="amber">${mk(paid)}</span></div><div>Fees: <span class="red">${mk(fees)}</span></div>`;
   $('buyerTotals').innerHTML=`<div>Sold: <span class="blue">${fmt(sold)} USDT</span></div><div>Received: <span class="green">${mk(got)}</span></div>`;
@@ -201,8 +201,13 @@ onAuthStateChanged(auth, user => {
   if(stop){ stop(); stop=null; }
   $('app').hidden=true;
   $('authBtn').textContent = user ? 'Sign out' : 'Sign in with Google';
-  $('status').textContent = user ? 'Loading…' : 'Sign in to load the records.';
-  if(!user) return;
+  $('status').textContent = user ? 'Loading…' : '';
+  if(!user){
+    document.querySelector('figcaption').textContent='Private workspace';
+    document.querySelector('.gain').textContent='Welcome back';
+    document.querySelector('.rail i').removeAttribute('style');
+    return;
+  }
   stop = onValue(ref(db,'p2p'), snap => {
     const v=snap.val()||{};
     KEYS.forEach(k=>state[k]=Object.entries(v[k]||{}).map(([id,x])=>({...x,id})));
