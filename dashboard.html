@@ -44,6 +44,7 @@
     input::placeholder{color:#71839b}
     input[readonly]{color:#aab8ca;background:#0d1a2c}
     input[type=checkbox]{width:20px;height:20px;margin:10px 0 0;accent-color:var(--mint)}
+    .switch-field{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
     .form button{min-height:42px;border-color:transparent;background:var(--mint);color:#06241b;font-weight:700}
     .form button:hover{background:#75edc3}
     .scroll{overflow-x:auto;border:1px solid rgba(178,199,225,.08);border-radius:11px}
@@ -130,7 +131,7 @@
       <div class="scroll"><table><thead><tr><th>Partner / source</th><th>Amount</th><th>Currency</th><th>Note</th><th></th></tr></thead><tbody id="capitalBody"></tbody></table></div>
       <p id="capitalTotals" class="totals"></p>
     </section>
-    <section><h2>Bought from sellers</h2><div class="form"><label>Seller name<input id="selName"></label><label>USDT amount<input id="selUsdt" type="number" step="0.01" min="0"></label><label>MWK paid<input id="selMwk" readonly></label><label>Fee charged?<input type="checkbox" id="feeOn" role="switch"></label><label id="feeBox" hidden>Fee (MWK)<input id="selFee" type="number" step="0.01" min="0"></label><button onclick="addSeller()">Add purchase</button></div><div class="scroll"><table><thead><tr><th>Seller</th><th>USDT</th><th>MWK paid</th><th>Fee</th><th></th></tr></thead><tbody id="sellerBody"></tbody></table></div><p id="sellerTotals" class="totals"></p></section>
+    <section><h2>Bought from sellers</h2><div class="form"><label>Seller name<input id="selName"></label><label>USDT amount<input id="selUsdt" type="number" step="0.01" min="0"></label><label class="switch-field">Custom buy rate?<input type="checkbox" id="sellerRateOn" role="switch" aria-controls="sellerRateBox"></label><label id="sellerRateBox" hidden>Buy rate (MWK/USDT)<input id="selRate" type="number" step="0.01" min="0" value="4200"></label><label>MWK paid<input id="selMwk" readonly></label><label class="switch-field">Fee charged?<input type="checkbox" id="feeOn" role="switch" aria-controls="feeBox"></label><label id="feeBox" hidden>Fee (MWK)<input id="selFee" type="number" step="0.01" min="0"></label><button onclick="addSeller()">Add purchase</button></div><div class="scroll"><table><thead><tr><th>Seller</th><th>USDT</th><th>Rate</th><th>MWK paid</th><th>Fee</th><th></th></tr></thead><tbody id="sellerBody"></tbody></table></div><p id="sellerTotals" class="totals"></p></section>
     <section><h2>Sales to buyers</h2><div class="form"><label>Buyer name<input id="buyName"></label><label>USDT sold<input id="buyUsdt" type="number" step="0.01" min="0"></label><label>Sell rate (MWK)<input id="buyRate" type="number" step="0.01" min="0"></label><label>MWK received<input id="buyMwk" readonly></label><button onclick="addBuyer()">Add sale</button></div><div class="scroll"><table><thead><tr><th>Buyer</th><th>USDT</th><th>Rate</th><th>MWK received</th><th></th></tr></thead><tbody id="buyerBody"></tbody></table></div><p id="buyerTotals" class="totals"></p></section>
     <section><h2>Loans</h2><div class="form"><label>Lender<input id="loanLender"></label><label>Amount (MWK)<input id="loanAmount" type="number" step="0.01" min="0"></label><label>Note<input id="loanNote"></label><button onclick="addLoan()">Add loan</button></div><div class="scroll"><table><thead><tr><th>Lender</th><th>MWK</th><th>Note</th><th></th></tr></thead><tbody id="loanBody"></tbody></table></div><p id="loanTotals" class="totals"></p></section>
     <section><h2>Profit sharing</h2><div id="profitShare" class="scroll muted"></div></section>
@@ -241,10 +242,13 @@
     window.addSeller=()=>{
       const usdt=num('selUsdt');
       if(usdt<=0){showFeedback({title:'Check the amount',message:'Enter a USDT amount greater than zero.'});return}
+      const rate=$('sellerRateOn').checked?num('selRate'):BUY_RATE;
+      if(rate<=0){showFeedback({title:'Check the buy rate',message:'Enter a buy rate greater than zero, or turn the custom-rate toggle off.'});return}
       const fee=$('feeOn').checked?num('selFee'):0;
       if($('feeOn').checked&&fee<=0){showFeedback({title:'Check the fee',message:'Enter a fee greater than zero, or turn the fee toggle off.'});return}
-      add('sellers',{name:text('selName','Seller'),usdt,mwk:usdt*BUY_RATE,fee},['selName','selUsdt','selMwk','selFee']);
+      add('sellers',{name:text('selName','Seller'),usdt,rate,mwk:usdt*rate,fee},['selName','selUsdt','selMwk','selFee']);
       $('feeOn').checked=false;$('feeBox').hidden=true;
+      $('sellerRateOn').checked=false;$('sellerRateBox').hidden=true;$('selRate').value=BUY_RATE;
     };
     window.addBuyer=()=>{
       const usdt=num('buyUsdt'),rate=num('buyRate');
@@ -286,7 +290,12 @@
       if(type==='capitals'){
         editFields.innerHTML=`<label>Partner<select id="edit-partner"><option${record.partner==='Mike'?' selected':''}>Mike</option><option${record.partner==='Joy'?' selected':''}>Joy</option></select></label>${editInput('usdt','USDT amount',record.usdt,'number','0.01')}${editInput('note','Note',record.note||'')}`;
       }else if(type==='sellers'){
-        editFields.innerHTML=editInput('name','Seller name',record.name||'')+editInput('usdt','USDT amount',record.usdt,'number','0.01')+editInput('fee','Fee (MWK, 0 if none)',record.fee||0,'number','0.01');
+        const customRate=Number(record.rate??BUY_RATE)!==BUY_RATE;
+        editFields.innerHTML=editInput('name','Seller name',record.name||'')+editInput('usdt','USDT amount',record.usdt,'number','0.01')+`<label class="switch-field">Custom buy rate?<input id="edit-rateOn" type="checkbox" role="switch" aria-controls="edit-rateBox"${customRate?' checked':''}></label><label id="edit-rateBox"${customRate?'':' hidden'}>Buy rate (MWK/USDT)<input id="edit-rate" type="number" min="0" step="0.01" value="${esc(record.rate??BUY_RATE)}"${customRate?' required':''}></label>`+editInput('fee','Fee (MWK, 0 if none)',record.fee||0,'number','0.01');
+        editFields.querySelector('#edit-rateOn').addEventListener('change',event=>{
+          editFields.querySelector('#edit-rateBox').hidden=!event.target.checked;
+          editFields.querySelector('#edit-rate').required=event.target.checked;
+        });
       }else if(type==='buyers'){
         editFields.innerHTML=editInput('name','Buyer name',record.name||'')+editInput('usdt','USDT sold',record.usdt,'number','0.01')+editInput('rate','Sell rate (MWK)',record.rate,'number','0.01');
       }else if(type==='incomes'){
@@ -322,9 +331,9 @@
         if(!Number.isFinite(usdt)||usdt<=0)data=null;
         else data={partner:$('edit-partner').value,usdt,note:$('edit-note').value.trim()};
       }else if(type==='sellers'){
-        const usdt=positive('edit-usdt'),fee=positive('edit-fee');
-        if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(fee)||fee<0)data=null;
-        else data={name:$('edit-name').value.trim()||'Seller',usdt,mwk:usdt*BUY_RATE,fee};
+        const usdt=positive('edit-usdt'),rate=$('edit-rateOn').checked?positive('edit-rate'):BUY_RATE,fee=positive('edit-fee');
+        if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(rate)||rate<=0||!Number.isFinite(fee)||fee<0)data=null;
+        else data={name:$('edit-name').value.trim()||'Seller',usdt,rate,mwk:usdt*rate,fee};
       }else if(type==='buyers'){
         const usdt=positive('edit-usdt'),rate=positive('edit-rate');
         if(!Number.isFinite(usdt)||usdt<=0||!Number.isFinite(rate)||rate<=0)data=null;
@@ -374,12 +383,12 @@
         ...state.incomes.map(c=>({type:'incomes',id:c.id,at:c.at,source:c.source,amount:c.mwk,currency:'MWK',note:c.note}))
       ].sort((a,b)=>(b.at||0)-(a.at||0));
       $('capitalBody').innerHTML=contributions.map(c=>'<tr>'+td(esc(c.source))+td(fmt(c.amount),c.currency==='USDT'?'blue':'green')+td(c.currency,c.currency==='USDT'?'blue':'green')+td(esc(c.note)||'—','muted')+rowActions(c.type,c)+'</tr>').join('')||'<tr><td colspan="5" class="muted">Nothing yet</td></tr>';
-      rows('sellerBody','sellers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(mk(x.mwk),'amber')+td(x.fee?mk(x.fee):'—'),5);
+      rows('sellerBody','sellers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(mk(x.rate??BUY_RATE),'muted')+td(mk(x.mwk),'amber')+td(x.fee?mk(x.fee):'—'),6);
       rows('buyerBody','buyers',x=>td(esc(x.name))+td(fmt(x.usdt),'blue')+td(fmt(x.rate))+td(mk(x.mwk),'green'),5);
       rows('loanBody','loans',x=>td(esc(x.lender))+td(mk(x.mwk),'red')+td(esc(x.note)||'—','muted'),4);
       const cap=sum(state.capitals,'usdt'),bought=sum(state.sellers,'usdt'),paid=sum(state.sellers,'mwk'),sold=sum(state.buyers,'usdt'),got=sum(state.buyers,'mwk'),loan=sum(state.loans,'mwk');
-      const fees=state.sellers.reduce((t,x)=>t+(x.fee||0),0),otherIncome=sum(state.incomes,'mwk'),left=stock(),profit=got-sold*BUY_RATE-fees+otherIncome,profitUsdt=profit/BUY_RATE,cash=loan+got-paid-fees+otherIncome;
-      const low=left*(LOW-BUY_RATE),high=left*(HIGH-BUY_RATE);
+      const fees=state.sellers.reduce((t,x)=>t+(x.fee||0),0),otherIncome=sum(state.incomes,'mwk'),left=stock(),averageCost=cap+bought?(cap*BUY_RATE+paid)/(cap+bought):BUY_RATE,profit=got-sold*averageCost-fees+otherIncome,profitUsdt=profit/BUY_RATE,cash=loan+got-paid-fees+otherIncome;
+      const low=left*(LOW-averageCost),high=left*(HIGH-averageCost);
       $('capitalTotals').innerHTML=`<div>Total capital: <span class="blue">${fmt(cap)} USDT</span></div><div>Total MWK income: <span class="green">${mk(otherIncome)}</span></div>`;
       $('sellerTotals').innerHTML=`<div>Bought: <span class="blue">${fmt(bought)} USDT</span></div><div>Paid: <span class="amber">${mk(paid)}</span></div><div>Fees: <span class="red">${mk(fees)}</span></div>`;
       $('buyerTotals').innerHTML=`<div>Sold: <span class="blue">${fmt(sold)} USDT</span></div><div>Received: <span class="green">${mk(got)}</span></div>`;
@@ -397,8 +406,17 @@
       $('incomeSourceField').hidden=!mwk;
       $('contributionAmountLabel').textContent=mwk?'Amount (MWK)':'USDT amount';
     });
+    $('sellerRateOn').onchange=e=>{
+      $('sellerRateBox').hidden=!e.target.checked;
+      const rate=e.target.checked?num('selRate'):BUY_RATE;
+      $('selMwk').value=num('selUsdt')&&rate?(num('selUsdt')*rate).toFixed(2):'';
+    };
     $('feeOn').onchange=e=>{$('feeBox').hidden=!e.target.checked;$('selFee').value=''};
-    document.addEventListener('input',()=>{$('selMwk').value=num('selUsdt')?(num('selUsdt')*BUY_RATE).toFixed(2):'';$('buyMwk').value=num('buyUsdt')&&num('buyRate')?(num('buyUsdt')*num('buyRate')).toFixed(2):''});
+    document.addEventListener('input',()=>{
+      const sellerRate=$('sellerRateOn').checked?num('selRate'):BUY_RATE;
+      $('selMwk').value=num('selUsdt')&&sellerRate?(num('selUsdt')*sellerRate).toFixed(2):'';
+      $('buyMwk').value=num('buyUsdt')&&num('buyRate')?(num('buyUsdt')*num('buyRate')).toFixed(2):'';
+    });
 
     function report(){
       const summary={title:'Summary',head:['Item','Value'],body:[...document.querySelectorAll('#app .row section')].map(x=>[x.querySelector('h2').textContent,x.querySelector('.stat').textContent])};
